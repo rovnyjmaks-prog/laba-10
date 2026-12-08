@@ -1,0 +1,211 @@
+{% extends 'simulator/base.html' %}
+{% load static %}
+
+{% block title %}{{ pet.name }} — Симулятор домашнього улюбленця{% endblock %}
+
+{% block content %}
+<section class="pet-switcher">
+    <div class="switcher-list">
+        {% for item in pets %}
+            <a href="?pet={{ item.id }}" class="pet-chip {% if item.id == pet.id %}active{% endif %}">
+                <span>{% if item.species == 'cat' %}🐱{% elif item.species == 'dog' %}🐶{% elif item.species == 'fox' %}🦊{% else %}🐲{% endif %}</span>
+                <span>{{ item.name }}</span>
+                <span class="chip-lvl">Рів. {{ item.level }}</span>
+            </a>
+        {% endfor %}
+    </div>
+    <button type="button" id="openAdoptModal" class="btn-secondary">+ Новий улюбленець</button>
+</section>
+
+<section class="simulator-grid" data-pet-id="{{ pet.id }}">
+    <!-- Ліва колонка: сцена з улюбленцем та кнопки догляду -->
+    <div class="card stage-card">
+        <div class="pet-header">
+            <div>
+                <h1 id="petName">{{ pet_data.name }}</h1>
+                <p class="pet-subtitle">
+                    <span id="petSpecies">{{ pet_data.species_emoji }} {{ pet_data.species_label }}</span>
+                    • <span id="petMoodBadge" class="mood-badge mood-{{ pet_data.mood }}">{{ pet_data.mood_label }}</span>
+                </p>
+            </div>
+            <div class="level-box">
+                <div class="level-top">
+                    <span>Рівень <strong id="petLevel">{{ pet_data.level }}</strong></span>
+                    <span id="petXpText">{{ pet_data.xp }}/{{ pet_data.next_level_xp }} XP</span>
+                </div>
+                <div class="xp-track">
+                    <div id="petXpFill" class="xp-fill" style="width: {{ pet_data.xp_percent }}%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="petStage" class="pet-stage mood-bg-{{ pet_data.mood }}" title="Натисни на улюбленця, щоб погладити!">
+            <div id="speechBubble" class="speech-bubble">{{ pet_data.speech }}</div>
+            <div id="particlesLayer" class="particles-layer"></div>
+            <div id="petAvatar" class="pet-avatar species-{{ pet_data.species }} state-{{ pet_data.mood }}" role="button" tabindex="0" aria-label="Погладити улюбленця">
+                <!-- SVG-персонаж оновлюється і синхронізується через script.js -->
+            </div>
+            <p class="stage-hint">Підказка: натисни на улюбленця, щоб погладити його!</p>
+        </div>
+
+        <div id="feedbackToast" class="feedback-toast" aria-live="polite"></div>
+
+        <div class="actions-grid">
+            <button type="button" class="action-btn btn-feed" data-action="feed">
+                <span class="btn-emoji">🍖</span>
+                <span class="btn-title">Погодувати</span>
+                <span class="btn-meta">+25 ситість</span>
+            </button>
+            <button type="button" class="action-btn btn-treat" data-action="treat">
+                <span class="btn-emoji">🍪</span>
+                <span class="btn-title">Смаколик</span>
+                <span class="btn-meta">+18 щастя</span>
+            </button>
+            <button type="button" class="action-btn btn-play" data-action="play">
+                <span class="btn-emoji">⚽</span>
+                <span class="btn-title">Погратися</span>
+                <span class="btn-meta">+24 щастя</span>
+            </button>
+            <button type="button" class="action-btn btn-heal" data-action="heal">
+                <span class="btn-emoji">💊</span>
+                <span class="btn-title">Полікувати</span>
+                <span class="btn-meta">+32 здоровʼя</span>
+            </button>
+            <button type="button" class="action-btn btn-clean" data-action="clean">
+                <span class="btn-emoji">🛁</span>
+                <span class="btn-title">Покупати</span>
+                <span class="btn-meta">+35 чистота</span>
+            </button>
+            <button type="button" id="sleepBtn" class="action-btn btn-sleep" data-action="sleep">
+                <span class="btn-emoji" id="sleepEmoji">{% if pet_data.is_sleeping %}☀️{% else %}🌙{% endif %}</span>
+                <span class="btn-title" id="sleepTitle">{% if pet_data.is_sleeping %}Розбудити{% else %}Спати{% endif %}</span>
+                <span class="btn-meta">відновлює сили</span>
+            </button>
+            <button type="button" class="action-btn btn-time" data-action="time_skip">
+                <span class="btn-emoji">⏳</span>
+                <span class="btn-title">+1 година</span>
+                <span class="btn-meta">перевірити час</span>
+            </button>
+            <button type="button" id="reviveBtn" class="action-btn btn-revive {% if pet_data.health > 0 %}hidden{% endif %}" data-action="revive">
+                <span class="btn-emoji">✨</span>
+                <span class="btn-title">Відновити</span>
+                <span class="btn-meta">повернути сили</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Права колонка: показники стану та журнал подій -->
+    <div class="side-column">
+        <div class="card stats-card">
+            <h2>Стан улюбленця</h2>
+            <div class="stat-list">
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>🍖 Ситість</span>
+                        <strong id="val-hunger">{{ pet_data.hunger }}%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="bar-hunger" class="progress-fill" style="width: {{ pet_data.hunger }}%;"></div>
+                    </div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>💛 Щастя</span>
+                        <strong id="val-happiness">{{ pet_data.happiness }}%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="bar-happiness" class="progress-fill" style="width: {{ pet_data.happiness }}%;"></div>
+                    </div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>❤️ Здоровʼя</span>
+                        <strong id="val-health">{{ pet_data.health }}%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="bar-health" class="progress-fill" style="width: {{ pet_data.health }}%;"></div>
+                    </div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>⚡ Енергія</span>
+                        <strong id="val-energy">{{ pet_data.energy }}%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="bar-energy" class="progress-fill" style="width: {{ pet_data.energy }}%;"></div>
+                    </div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>🫧 Чистота</span>
+                        <strong id="val-cleanliness">{{ pet_data.cleanliness }}%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="bar-cleanliness" class="progress-fill" style="width: {{ pet_data.cleanliness }}%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card log-card">
+            <div class="log-header">
+                <h2>Останні події</h2>
+                <a href="{% url 'simulator:stats' %}" class="text-link">Вся статистика →</a>
+            </div>
+            <ul id="activityLog" class="activity-log">
+                {% for log in pet_data.logs %}
+                    <li>
+                        <span class="log-time">{{ log.created_at }}</span>
+                        <span class="log-badge">{{ log.action_label }}</span>
+                        <span class="log-msg">{{ log.message }}</span>
+                    </li>
+                {% empty %}
+                    <li class="empty-log">Подій поки немає. Почни догляд!</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</section>
+
+<!-- Модальне вікно для створення нового улюбленця -->
+<div id="adoptModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="adoptTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card">
+        <div class="modal-head">
+            <h2 id="adoptTitle">Завести нового улюбленця</h2>
+            <button type="button" id="closeAdoptModal" class="icon-close" aria-label="Закрити">✕</button>
+        </div>
+        <form id="adoptForm" class="adopt-form">
+            {% csrf_token %}
+            <label for="newPetName">Імʼя улюбленця</label>
+            <input type="text" id="newPetName" name="name" maxlength="50" placeholder="Наприклад: Пушок або Спарк" required>
+
+            <label>Обери вид</label>
+            <div class="species-grid">
+                {% for code, title in species_choices %}
+                    <label class="species-option">
+                        <input type="radio" name="species" value="{{ code }}" {% if forloop.first %}checked{% endif %}>
+                        <span class="species-box">
+                            <span class="sp-emoji">{% if code == 'cat' %}🐱{% elif code == 'dog' %}🐶{% elif code == 'fox' %}🦊{% else %}🐲{% endif %}</span>
+                            <span>{{ title }}</span>
+                        </span>
+                    </label>
+                {% endfor %}
+            </div>
+
+            <p id="adoptError" class="form-error hidden"></p>
+
+            <div class="modal-actions">
+                <button type="button" id="cancelAdopt" class="btn-secondary">Скасувати</button>
+                <button type="submit" class="btn-primary">Усиновити</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{ pet_data|json_script:"initial-pet-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'simulator/script.js' %}"></script>
+{% endblock %}

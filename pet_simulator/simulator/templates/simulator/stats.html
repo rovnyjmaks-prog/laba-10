@@ -1,0 +1,94 @@
+{% extends 'simulator/base.html' %}
+
+{% block title %}Статистика та журнал — Симулятор домашнього улюбленця{% endblock %}
+
+{% block content %}
+<section class="stats-page">
+    <div class="page-head">
+        <div>
+            <h1>Статистика догляду та журнал подій</h1>
+            <p class="subtitle">Зведена інформація про всіх віртуальних улюбленців та виконані дії.</p>
+        </div>
+        <a href="{% url 'simulator:index' %}" class="btn-primary">← Повернутися до улюбленця</a>
+    </div>
+
+    <div class="kpi-row">
+        <div class="card kpi-card">
+            <span class="kpi-label">Усього улюбленців</span>
+            <strong class="kpi-value">{{ pets_stats|length }}</strong>
+        </div>
+        <div class="card kpi-card">
+            <span class="kpi-label">Виконано дій догляду</span>
+            <strong class="kpi-value">{{ total_actions }}</strong>
+        </div>
+        <div class="card kpi-card">
+            <span class="kpi-label">Найвищий рівень</span>
+            <strong class="kpi-value">{% if pets_stats %}{{ pets_stats.0.level }}{% else %}1{% endif %}</strong>
+        </div>
+    </div>
+
+    <div class="stats-columns">
+        <div class="card">
+            <h2>Рейтинг улюбленців</h2>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Улюбленець</th>
+                            <th>Вид</th>
+                            <th>Рівень</th>
+                            <th>Ситість / Щастя / Здоровʼя</th>
+                            <th>Дій</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pets_stats %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'simulator:index' %}?pet={{ p.id }}" class="text-link">
+                                        <strong>{{ p.name }}</strong>
+                                    </a>
+                                </td>
+                                <td>{{ p.get_species_display }}</td>
+                                <td>Рів. {{ p.level }} ({{ p.xp }} XP)</td>
+                                <td>{{ p.hunger }}% / {{ p.happiness }}% / {{ p.health }}%</td>
+                                <td><span class="log-badge">{{ p.actions_count }}</span></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Розподіл дій</h2>
+            <ul class="breakdown-list">
+                {% for row in breakdown_rows %}
+                    <li>
+                        <span>{{ row.label }}</span>
+                        <strong>{{ row.total }}</strong>
+                    </li>
+                {% empty %}
+                    <li class="empty-log">Дій ще не зафіксовано.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Останні 25 записів у журналі</h2>
+        <ul class="activity-log full-log">
+            {% for log in recent_logs %}
+                <li>
+                    <span class="log-time">{{ log.created_at|date:"d.m H:i:s" }}</span>
+                    <span class="log-badge">{{ log.pet.name }}</span>
+                    <span class="log-badge secondary">{{ log.get_action_display }}</span>
+                    <span class="log-msg">{{ log.message }}</span>
+                </li>
+            {% empty %}
+                <li class="empty-log">Журнал порожній.</li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endblock %}
